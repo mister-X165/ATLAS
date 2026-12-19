@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Геоцентр · ATLAS</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+<header>
+ <a class="brand" href="/" aria-label="ATLAS — перейти в чат"><svg viewBox="0 0 50 45"><path fill="currentColor" d="M1 41 24 2 47 41H37L24 18 11 41ZM18 41 24 30 30 41Z"/></svg>ATLAS</a>
+ <div class="divider"></div><strong>Геоцентр</strong>
+ <a class="back" href="/graph.html">Граф связей</a><a class="back" href="/">← Ассистент</a>
+ <div class="spacer"></div>
+ <button id="offline" title="Остановить обновления внешних источников">Локально</button>
+ <span id="linkState">Подключение</span>
+ <time id="clock"></time><button id="halt">■ Стоп</button>
+</header>
+<nav><button data-tab="layers">Слои и медиа</button><button data-tab="map" class="current">Карта</button><button data-tab="feed">События</button></nav>
+<main data-view="map">
+<aside id="layers">
+ <section>
+  <div class="heading"><h2>Слои карты</h2><button id="upload" title="Загрузить GeoJSON или CSV" class="square">＋</button></div>
+  <input id="fileGeo" type="file" hidden accept=".csv,.json,.geojson" multiple>
+  <div id="builtins"></div><div id="custom"></div>
+  <button id="import" class="outline">↑　Импорт GeoJSON / CSV</button>
+  <button id="export" class="subtle" hidden>↓　Экспорт моих объектов</button>
+ </section>
+ <section>
+  <div class="heading"><h2>Медиа</h2><span class="small" id="mediaCount"></span></div>
+  <div class="actionrow"><button id="openMedia" class="outline">＋ Файлы</button><button id="addUrl" class="outline">URL ↗</button></div>
+  <input type="file" id="fileMedia" multiple hidden accept="image/*,video/*">
+  <div id="library"></div>
+  <p class="help" id="mediaHelp">Откройте фото или видео с ПК. Файлы из workspace появляются здесь автоматически.</p>
+ </section>
+ <section id="objects">
+  <div class="heading"><h2>Мои объекты</h2><button id="clearPins" class="subtle" hidden>Очистить</button></div>
+  <p id="emptyPins" class="help">Выберите точку на карте, чтобы добавить метку.</p><div id="pins"></div>
+ </section>
+</aside>
+<div id="canvas">
+ <div id="map" aria-label="Интерактивная карта"></div>
+ <div id="mapTop">
+  <form id="searchForm"><span>⌕</span><input id="query" autocomplete="off" placeholder="Город или широта, долгота" aria-label="Поиск места"><button title="Найти">↵</button>
+   <div id="suggestions" hidden></div>
+  </form>
+  <div class="spacer"></div>
+  <div id="toolbar">
+   <button id="measure" title="Измерить расстояние по точкам">Линейка</button>
+   <button id="home" title="Весь мир">◎</button>
+   <button id="expand" title="Развернуть карту">⛶</button>
+  </div>
+ </div>
+ <div id="measurePanel" hidden><b id="distance"></b><button id="undo">Назад</button><button id="endMeasure">Готово</button></div>
+ <div id="mapInfo" hidden>
+  <div class="heading"><span id="infoType" class="small"></span><button id="closeInfo">✕</button></div>
+  <h3 id="infoTitle"></h3>
+  <div id="infoBody"></div><div class="actionrow" id="infoActions"></div>
+ </div>
+ <div id="coords"></div>
+ <div id="timebar">
+  <div class="heading"><span class="small">СОБЫТИЯ · 24 Ч</span><span id="eventCount"></span><div class="spacer"></div>
+   <div class="options" id="period"><button data-hours="1">1 ч</button><button data-hours="6">6 ч</button><button data-hours="24" class="active">24 ч</button></div>
+  </div>
+  <div id="bars"></div>
+ </div>
+</div>
+<aside id="feed">
+ <div class="feedHead">
+  <div class="heading"><h2>Лента событий</h2><button id="refresh" title="Обновить источники" class="square">↻</button></div>
+  <div id="updated" class="small">Ожидание данных</div>
+  <div class="options" id="categories"><button class="active" data-kind="all">Все</button><button data-kind="news">Новости</button><button data-kind="quake">Сейсмика</button></div>
+  <input type="search" id="filter" placeholder="Фильтр по заголовку или источнику" aria-label="Фильтр ленты">
+  <label class="check"><input type="checkbox" id="inView"> В видимой области карты</label>
+ </div>
+ <div id="events"></div>
+ <div id="briefArea"><button id="brief">✦　Сводка по ленте</button></div>
+</aside>
+</main>
+<footer><span id="sourceState">Natural Earth · WGS84</span><span id="system"></span><span>ATLAS / GEO</span></footer>
+<dialog id="urlDialog">
+ <form id="urlForm"><h2>Медиа по ссылке</h2>
+ <p>Введите прямой HTTPS-адрес. Источник получит запрос из браузера.</p>
+ <input id="mediaUrl" type="url" required placeholder="https://…">
+ <select id="mediaKind"><option value="image">Фото / обновляемый кадр</option><option value="video">Видео</option></select>
+ <div class="actionrow"><button type="button" id="cancelUrl">Закрыть</button><button class="accent">Открыть</button></div></form>
+</dialog>
+<dialog id="analysis"><div class="heading"><h2>Сводка ATLAS</h2><button id="dismiss">✕</button></div><div id="summary"></div><div id="references"></div></dialog>
+<dialog id="block"><h2 id="blockTitle">Подключение</h2><p id="blockBody"></p><a href="/">Перейти в ATLAS</a><button id="restore" hidden>Продолжить</button></dialog>
+<div role="status" id="notice" hidden></div>
+<script src="leaflet.js"></script>
+<script type="module" src="desk.js"></script>
+</body></html>

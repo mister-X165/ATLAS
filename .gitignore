@@ -1,0 +1,17 @@
+.venv/
+.env
+*.db*
+*.log
+*.pem
+*.key
+*.pfx
+*token*
+weights/
+workspace/
+__pycache__/
+*.onnx*
+*.bin
+*.wav
+*.cert
+*.crt
+.ruff_cache/

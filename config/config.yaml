@@ -1,0 +1,15 @@
+local: http://127.0.0.1:1234/v1
+model: qwen2.5-3b-instruct
+cloud: https://api.openai.com/v1
+instance: atlas-qwen
+vision_model: smolvlm-500m-instruct
+context: 8192
+ttl: 300
+cloud_fallback: false
+cpu_limit: 90
+cloud_model: gpt-4o-mini
+workspace: workspace
+tool_limit: 3
+tool_tokens: 450
+quiet: [23, 8]
+routines: []
