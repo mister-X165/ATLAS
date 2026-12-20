@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 
 class ModelProfile(BaseModel):
-    mode: Literal["fast", "private", "smart"] = "fast"
+    mode: Literal["fast", "private", "smart", "deep"] = "fast"
 
 
 class IncomingEvent(ModelProfile):

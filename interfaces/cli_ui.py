@@ -16,7 +16,7 @@ async def main():
         text = input(mode + "> ").strip()
         if text == "/exit":
             break
-        if text in ("fast", "private", "smart"):
+        if text in ("fast", "private", "smart", "deep"):
             mode = text
             continue
         if not text:

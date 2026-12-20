@@ -50,6 +50,12 @@ function renderRecords() {
     add(card,"p",item.status+" · "+item.confidence.toFixed(2))
     add(card,"small","За: "+item.for_ids.join(", ")+" · против: "+item.against_ids.join(", "))
   })
+  review(target,"Сводки",data.briefings||[],(card,item)=>{
+    const entry=add(card,"details")
+    add(entry,"summary",(item.task||"Сводка")+" · "+item.status)
+    add(entry,"small",item.created_at+" · "+item.id)
+    add(entry,"p",item.report).className="case-report"
+  })
   review(target,"Заметки",data.memories,(card,item)=>add(card,"p",item.content))
 }
 

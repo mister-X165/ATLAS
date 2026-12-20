@@ -18,11 +18,11 @@ from core.router import answer
 
 class DeskRequest(BaseModel):
     op: Literal[
-        "sources", "import", "locate", "library", "brief", "graph", "photos", "quote", "case", "case_status"
+        "sources", "import", "locate", "library", "brief", "graph", "photos", "search", "quote", "case", "case_status"
     ]
     text: str = Field("", max_length=8000000)
     name: str = Field("", max_length=250)
-    mode: Literal["fast", "private", "smart"] = "fast"
+    mode: Literal["fast", "private", "smart", "deep"] = "fast"
     role: str = Field("atlas", max_length=32)
     as_of: str = Field("", max_length=10)
     depth: int = Field(1, ge=0, le=4)
@@ -145,10 +145,15 @@ async def request(raw):
         from core.graph import get_graph
 
         return await get_graph(req.text)
+    if req.op in {"photos", "search"} and req.offline:
+        raise ValueError("В локальном режиме сетевой поиск отключён")
+    if req.op == "search":
+        from core.public_search import search
+        return await search(req.text, req.name or "all")
     if req.op == "photos":
         from tools.photos import find_detailed
 
-        return await find_detailed(req.text)
+        return await find_detailed(req.text,req.name)
     if req.op == "quote":
         from tools.quote import run
 

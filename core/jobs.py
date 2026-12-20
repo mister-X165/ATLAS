@@ -19,8 +19,13 @@ async def start(event):
         return "Уже выполняются три фоновые задачи. Дождитесь завершения или отмените одну из них."
     ident=secrets.token_hex(4)
     owner=session(event)
+    from core.ontology import active_case, pinned_case, store
+
+    with store() as db:
+        case_at_start = active_case(db, owner)
     memory.query("insert into assistant_jobs(id,session,request,status) values(?,?,?,?)", ident,owner,event.text,'queued')
     async def work():
+        token = pinned_case.set(case_at_start or "")
         try:
             memory.query("update assistant_jobs set status='running' where id=?",ident)
             response=await handle(event)
@@ -31,6 +36,7 @@ async def start(event):
         except Exception as exc:
             memory.query("update assistant_jobs set status='failed',result=? where id=?",type(exc).__name__,ident)
         finally:
+            pinned_case.reset(token)
             tasks.pop(ident,None)
     tasks[ident]=asyncio.create_task(work())
     tasks[ident].add_done_callback(lambda _: tasks.pop(ident,None))

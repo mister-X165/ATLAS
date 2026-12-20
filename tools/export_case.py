@@ -43,6 +43,7 @@ def run(args):
                 ("evidence", "Источники и цитаты"),
                 ("observations", "История происхождения"),
                 ("memories", "Заметки"),
+                ("briefings", "Сводки"),
             ):
                 doc.add_heading(title, 1)
                 for item in data[key]:
@@ -51,11 +52,14 @@ def run(args):
                         or item.get("statement")
                         or item.get("quote")
                         or item.get("content")
+                        or item.get("task")
                     )
                     if not heading and key == "edges":
                         heading = f"{item['source_id']} → {item['target_id']} · {item['relation_type']}"
                     paragraph = doc.add_paragraph()
                     paragraph.add_run(heading or item.get("object_id", "")).bold = True
+                    if item.get("report"):
+                        paragraph.add_run("\n" + item["report"])
                     fields = (
                         "id",
                         "status",

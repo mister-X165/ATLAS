@@ -150,7 +150,7 @@ for(const b of all('[data-mode]'))b.onclick=()=>{
  if(active)return
  mode=b.dataset.mode
  all('[data-mode]').forEach(el=>el.classList.toggle('on',el===b))
- $('#model').textContent=mode==='smart'?'Облако → Qwen':'Qwen 2.5 · 3B'
+ $('#model').textContent=mode==='smart'?'Облако → локальная':mode==='deep'?'Расширенная локальная':'Лёгкая локальная'
  send({history:true})
 }
 $('#role').onchange=()=>{if(active)send({stop:true});send({history:true})}
@@ -207,3 +207,8 @@ $("#openCase").onclick=()=>{
 }
 $("#closeCase").onclick=()=>$("#casePanel").close()
 $("#casePanel").addEventListener("close",()=>$("#caseFrame").removeAttribute("src"))
+
+$("#caseBriefing").onclick=()=>{
+  $("#casePanel").close()
+  ask("/background /briefing")
+}

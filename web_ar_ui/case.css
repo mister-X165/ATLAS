@@ -10,3 +10,5 @@ article a{color:#7bd0c8}
 #graph canvas{display:block;width:100%;height:440px;margin-top:12px}
 #map{height:440px;margin-top:12px;position:relative;background:#1c292e}
 details>summary{cursor:pointer;color:#a6ded8;margin-top:8px}
+
+.case-report{white-space:pre-wrap;margin-top:8px}

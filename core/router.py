@@ -2,6 +2,7 @@ import asyncio
 import os
 import shutil
 import subprocess
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -12,15 +13,40 @@ lock = asyncio.Lock()
 local = LLMProvider(config["local"], os.getenv("LOCAL_KEY", ""), config["model"])
 cloud = LLMProvider(config["cloud"], os.getenv("CLOUD_KEY", ""), config["cloud_model"])
 
+advanced = LLMProvider(
+    config["local"], os.getenv("LOCAL_KEY", ""), config.get("advanced_model") or ""
+)
+LOCAL_ERRORS = (
+    ValueError,
+    KeyError,
+    httpx.HTTPError,
+    IndexError,
+    TimeoutError,
+    OSError,
+)
 
-async def prepare():
-    name = config.get("instance")
+
+async def prepare(provider=local):
+    strong = provider is advanced
+    model = config.get("advanced_model") if strong else config["model"]
+    name = config.get("advanced_instance") if strong else config.get("instance")
+    context = config.get("advanced_context", 8192) if strong else config["context"]
+    ttl = config.get("advanced_ttl", 180) if strong else config["ttl"]
+    if not model:
+        raise ValueError("Локальная модель не настроена")
+    if strong and urlsplit(provider.url).hostname not in {
+        "localhost",
+        "127.0.0.1",
+        "::1",
+    }:
+        raise ValueError("Аналитическая модель должна использовать локальный LM Studio")
     if not name:
+        provider.model = model
         return
-    headers = {"Authorization": "Bearer " + local.key} if local.key else {}
+    headers = {"Authorization": "Bearer " + provider.key} if provider.key else {}
     async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
         response = await client.get(
-            local.url.removesuffix("/v1") + "/api/v1/models", headers=headers
+            provider.url.removesuffix("/v1") + "/api/v1/models", headers=headers
         )
         response.raise_for_status()
         models = response.json()["models"]
@@ -35,13 +61,13 @@ async def prepare():
         process = await asyncio.create_subprocess_exec(
             lms,
             "load",
-            config["model"],
+            model,
             "--identifier",
             name,
             "--context-length",
-            str(config["context"]),
+            str(context),
             "--ttl",
-            str(config["ttl"]),
+            str(ttl),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW,
@@ -53,7 +79,7 @@ async def prepare():
             if process.returncode is None:
                 process.kill()
                 await process.wait()
-    local.model = name
+    provider.model = name
 
 
 def hot():
@@ -76,7 +102,13 @@ def hot():
 async def answer(mode, messages, emit):
     async with lock:
         fallback = mode == "fast" and cloud.key and config.get("cloud_fallback", False)
-        providers = [cloud, local] if mode == "smart" else [local]
+        providers = (
+            [cloud, local]
+            if mode == "smart"
+            else [advanced]
+            if mode == "deep"
+            else [local]
+        )
         prefix = ""
         if fallback:
             providers.append(cloud)
@@ -87,8 +119,8 @@ async def answer(mode, messages, emit):
         for provider in providers:
             result = ""
             try:
-                if provider is local:
-                    await prepare()
+                if provider is not cloud:
+                    await prepare(provider)
                 elif not cloud.key:
                     raise ValueError("key")
                 async for part in provider.stream(messages):
@@ -113,6 +145,15 @@ async def answer(mode, messages, emit):
                     else "Локальная модель недоступна. Запрос направлен в облако.\n"
                 )
                 await emit("\n" + prefix)
+        if mode == "deep":
+            return "Модель Analysis недоступна. Проверьте LM Studio и настройку advanced_model."
         return (
             prefix + "Нет ответа от модели. Проверьте LM Studio и настройки провайдера."
         )
+
+
+async def structured_analysis(messages, schema, name, max_tokens=1600):
+    """Constrained output from the configured advanced local model."""
+    async with lock:
+        await prepare(advanced)
+        return await advanced.structured(messages, schema, name, max_tokens=max_tokens)

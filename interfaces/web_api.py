@@ -108,6 +108,9 @@ async def lifespan(app):
         ).start()
     from core.jobs import recover, cancel_all
     recover()
+    from core.briefing import recover as recover_briefings
+
+    recover_briefings()
     from core.ontology import store
     with store(True) as db:
         db.execute("update task_queue set status='interrupted' where status='running'")
@@ -353,6 +356,7 @@ async def socket(ws: WebSocket):
                     "brief",
                     "graph",
                     "photos",
+                    "search",
                     "quote",
                     "case",
                     "case_status",

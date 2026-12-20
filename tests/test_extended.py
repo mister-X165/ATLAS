@@ -132,11 +132,16 @@ class Modules(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(request.confirmation)
             mock.assert_awaited_once()
 
-    async def test_owner(self):
+    async def test_owner_pin(self):
         with patch.object(face_lock, "file", self.root / "pin.key"):
             face_lock.save("123456")
             self.assertTrue(face_lock.verify("123456"))
             self.assertFalse(face_lock.verify("123457"))
+
+    async def test_owner_face_models(self):
+        required = ("face_detection_yunet.onnx", "face_recognition_sface.onnx")
+        if not all((Path("weights") / name).is_file() for name in required):
+            self.skipTest("Optional YuNet and SFace weights are not installed")
         self.assertIsNone(
             owner.sample(*owner.models(), np.zeros((480, 640, 3), np.uint8))
         )

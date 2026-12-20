@@ -38,6 +38,13 @@ def articles(raw,source):
         description = re.sub(r"\s+", " ", html.unescape(description)).strip()[:1500]
         photo=item.find("enclosure")
         image=secure_url(photo.get("url")) if photo is not None and photo.get("type","").startswith("image/") else ""
+        if not image:
+            namespace = {"media":"http://search.yahoo.com/mrss/"}
+            for entry in item.findall(".//media:thumbnail",namespace) + item.findall(".//media:content",namespace):
+                if entry.tag.endswith("thumbnail") or entry.get("medium")=="image" or entry.get("type","").startswith("image/"):
+                    image=secure_url(entry.get("url"))
+                    if image:
+                        break
         result.append(dict(title=title[:500],url=link,source=source,stamp=stamp,image=image,category=(item.findtext("category") or "")[:70],description=description))
         if len(result)==70:break
     return result

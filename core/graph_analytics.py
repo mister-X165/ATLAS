@@ -310,4 +310,14 @@ def case_view(db, case_id, depth=1, as_of=None):
                 }
             )
     data["timeline"] = sorted(timeline, key=lambda x: x["date"], reverse=True)
+    data["briefings"] = []
+    if db.execute("select 1 from sqlite_master where name='briefing_runs'").fetchone():
+        data["briefings"] = [
+            dict(row)
+            for row in db.execute(
+                "select id, task, status, report, created_at from briefing_runs where case_id=? order by rowid desc limit 12",
+                (case_id,),
+            )
+        ]
+
     return data

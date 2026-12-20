@@ -2,6 +2,10 @@ local: http://127.0.0.1:1234/v1
 model: qwen2.5-3b-instruct
 cloud: https://api.openai.com/v1
 instance: atlas-qwen
+advanced_model: google/gemma-4-12b-qat
+advanced_instance: atlas-gemma
+advanced_context: 12288
+advanced_ttl: 180
 vision_model: smolvlm-500m-instruct
 context: 8192
 ttl: 300
@@ -23,3 +27,9 @@ routines: []
 #   checks: ["sec_filings", "news", "ownership"]
 #   case_id: "Microsoft"
 #   telegram: false
+
+# Публичные RSS и Atom: используйте опубликованные владельцами HTTPS-ленты.
+# public_search_feeds:
+#   - name: NASA
+#     kind: news
+#     url: https://www.nasa.gov/feed/

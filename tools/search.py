@@ -1,30 +1,41 @@
-import xml.etree.ElementTree as ET
-
-import httpx
-
 from core.guard import wrap
+from core.public_search import CATEGORIES, search
 
-TOOL = dict(
-    name="search", risk="execute_cmd", keys="найди поиск", help="поисковый запрос"
-)
+TOOL = {
+    "name": "search",
+    "risk": "execute_cmd",
+    "keys": "найди поиск новости форум соцсети публикации",
+    "help": "запрос или web/news/forums/social/research | запрос",
+}
 
 
 async def run(args):
-    if not args.strip():
-        raise ValueError(TOOL["help"])
-    async with httpx.AsyncClient(timeout=15) as client:
-        response = await client.get(
-            "https://www.bing.com/search", params={"format": "rss", "q": args}
-        )
-        response.raise_for_status()
-        if len(response.content) > 2_000_000 or b"<!ENTITY" in response.content:
-            raise ValueError("Недопустимый ответ поиска")
-        items = ET.fromstring(response.content).findall("./channel/item")
-        results = []
-        for item in items[:6]:
-            results.append(
-                "\n".join(
-                    item.findtext(key, "") for key in ("title", "link", "description")
-                )
-            )
-        return wrap("\n\n".join(results)[:9000] or "Ничего не найдено")
+    scope, sep, term = args.partition("|")
+    category = (
+        scope.strip().casefold()
+        if sep and scope.strip().casefold() in CATEGORIES
+        else "all"
+    )
+    data = await search(
+        term if sep and scope.strip().casefold() in CATEGORIES else args, category
+    )
+    rows = [
+        f"{item['title']} · {item['publisher']} · {item['provider']}"
+        + (f" · {item['date']}" if item["date"] else "")
+        + f"\n{item['url']}"
+        + (f"\n{item['snippet']}" if item["snippet"] else "")
+        for item in data["items"][:18]
+    ]
+    labels = {
+        "needs_key": "нужен ключ",
+        "quota": "лимит запросов",
+        "access": "нет доступа",
+        "unavailable": "недоступен",
+    }
+    statuses = ", ".join(
+        f"{name}: {row['count'] if row['ok'] else labels.get(row['state'], 'недоступен')}"
+        for name, row in data["sources"].items()
+    )
+    return wrap(
+        ("\n\n".join(rows) or "Совпадений нет")[:12500] + "\n\nИсточники: " + statuses
+    )

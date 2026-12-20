@@ -136,3 +136,5 @@ main.full{grid-template-columns:1fr}main.full aside{display:none}
 }
 
 .photoGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:14px}.photoCard{display:flex;flex-direction:column;gap:7px;padding:9px;border:1px solid var(--line);overflow-wrap:anywhere}.photoCard img{width:100%;height:130px;object-fit:cover;cursor:pointer;background:#172125}.photoCard small{color:var(--muted)}
+
+.publicSearchForm{display:flex;gap:6px;flex-wrap:wrap}.publicSearchForm input{flex:2 1 210px}.publicSearchForm select{flex:1 1 125px}.publicResult{border-top:1px solid var(--line);padding:7px 0}.publicResult small{color:var(--muted)}.publicResult p{margin-top:5px}

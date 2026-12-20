@@ -82,7 +82,7 @@ async def execute(e, call, approved=False):
             text=f"Подтвердить /{call.name}?\n{preview}", confirmation=token
         )
     case_token = None
-    if call.name in {"investigate","research","study","verify","verifytext","graph"} and ontology.pinned_case.get() is None:
+    if call.name in {"briefing","investigate","research","study","verify","verifytext","graph"} and ontology.pinned_case.get() is None:
         with ontology.store() as db:
             case_token = ontology.pinned_case.set(ontology.active_case(db) or "")
     try:
