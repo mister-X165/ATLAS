@@ -57,6 +57,7 @@ def start_remote():
                     and not locked
                     and not paused
                 ),
+                lambda: not os.getenv("ATLAS_TEST") and not locked and not paused,
             )
         )
     if (
@@ -92,6 +93,8 @@ def emergency():
     if remote:
         remote.cancel()
     pending.clear()
+    from core.jobs import cancel_all
+    cancel_all()
     asyncio.create_task(reader.close())
     for stop in list(clients):
         asyncio.create_task(stop())
@@ -103,8 +106,14 @@ async def lifespan(app):
         threading.Thread(
             target=hotkey, args=(asyncio.get_running_loop(),), daemon=True
         ).start()
+    from core.jobs import recover, cancel_all
+    recover()
+    from core.ontology import store
+    with store(True) as db:
+        db.execute("update task_queue set status='interrupted' where status='running'")
     start_remote()
     yield
+    cancel_all()
     await reader.close()
     if routine:
         routine.cancel()
@@ -345,6 +354,8 @@ async def socket(ws: WebSocket):
                     "graph",
                     "photos",
                     "quote",
+                    "case",
+                    "case_status",
                 ):
                     continue
                 if key in jobs and not jobs[key].done():

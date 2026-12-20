@@ -2,7 +2,7 @@ import asyncio
 import inspect
 import secrets
 
-from core import memory
+from core import memory, ontology
 from core.agent_loader import agents
 from core.commands import route
 from core.guard import approval
@@ -61,7 +61,7 @@ async def execute(e, call, approved=False):
             replace_existing = target.exists()
         except ValueError:
             pass
-    if (approval(tool) or replace_existing) and not approved:
+    if (approval(tool) or replace_existing or (tool['approval'] and tool['approval'](call.args))) and not approved:
         try:
             preview = tool["preview"](call.args) if tool["preview"] else call.args
         except (OSError, ValueError) as error:
@@ -81,6 +81,10 @@ async def execute(e, call, approved=False):
         return OutgoingResponse(
             text=f"Подтвердить /{call.name}?\n{preview}", confirmation=token
         )
+    case_token = None
+    if call.name in {"investigate","research","study","verify","verifytext","graph"} and ontology.pinned_case.get() is None:
+        with ontology.store() as db:
+            case_token = ontology.pinned_case.set(ontology.active_case(db) or "")
     try:
         fn = tool["run"]
         value = (
@@ -102,11 +106,24 @@ async def execute(e, call, approved=False):
             ),
             ok=False,
         )
+    finally:
+        if case_token is not None:
+            ontology.pinned_case.reset(case_token)
     memory.audit(e, call, result.value)
     return OutgoingResponse(text=result.value)
 
 
 async def handle(e, emit=silent):
+    token = ontology.current_session.set(session(e))
+    mode = ontology.current_mode.set(e.mode)
+    try:
+        return await _handle(e, emit)
+    finally:
+        ontology.current_mode.reset(mode)
+        ontology.current_session.reset(token)
+
+
+async def _handle(e, emit=silent):
     text = (
         e.text.lstrip()
         if e.text.lstrip().startswith(("/write ", "/export "))
@@ -116,6 +133,18 @@ async def handle(e, emit=silent):
         return OutgoingResponse(text="Неизвестный агент")
     agent = agents.get(e.role, {})
     sid = session(e)
+    if text == "/jobs":
+        from core.jobs import listing
+        return OutgoingResponse(text=listing(sid))
+    if text.startswith("/canceljob "):
+        from core.jobs import cancel
+        return OutgoingResponse(text=cancel(sid,text.partition(" ")[2].strip()))
+    if text.startswith("/background "):
+        from core.jobs import start
+        request = text.partition(" ")[2].strip()
+        if not request or request.startswith(("/background", "/jobs", "/canceljob", "/yes", "/no")):
+            return OutgoingResponse(text="Укажите задачу после /background")
+        return OutgoingResponse(text=await start(e.model_copy(update={"text":request})))
     if text.startswith(("/yes ", "/no ")):
         token = text.split()[-1]
         if token not in pending or session(pending[token][0]) != sid:
@@ -125,8 +154,12 @@ async def handle(e, emit=silent):
             memory.audit(original, call, "denied")
             return OutgoingResponse(text="Отменено")
         check = tools[call.name]["preview"]
-        if check and preview != check(call.args):
-            return await execute(original, call)
+        if check:
+            try:
+                if preview != check(call.args):
+                    return await execute(original, call)
+            except ValueError:
+                return OutgoingResponse(text="Запрос устарел")
         response = await execute(original, call, True)
     else:
         command = route(text)
@@ -134,7 +167,7 @@ async def handle(e, emit=silent):
             name, _, args = command[1:].partition(" ")
             if name == "recall":
                 return OutgoingResponse(
-                    text=memory.recall(sid, args) or "Совпадений нет"
+                    text=memory.recall_scoped(sid, args) or "Совпадений нет"
                 )
             if name not in tools or name not in agent.get("tools", tools):
                 return OutgoingResponse(
@@ -143,7 +176,7 @@ async def handle(e, emit=silent):
                         "/" + n + " " + tools[n]["help"]
                         for n in agent.get("tools", tools)
                     )
-                    + "\n/recall слово"
+                    + "\n/recall слово\n/background задача · /jobs · /canceljob номер"
                 )
             response = await execute(e, ToolCall(name=name, args=args))
         else:
@@ -160,7 +193,7 @@ async def handle(e, emit=silent):
                     + skills
                 )
             if e.mode != "smart":
-                related = memory.recall(sid, text)
+                related = memory.recall_scoped(sid, text)
                 if related:
                     from core.guard import wrap
 

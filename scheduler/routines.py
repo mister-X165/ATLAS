@@ -29,13 +29,14 @@ def idle_seconds():
     return ((ctypes.windll.kernel32.GetTickCount() - data[1]) & 0xFFFFFFFF) / 1000
 
 
-async def run(send, enabled=lambda: True):
+async def run(send, enabled=lambda: True, monitoring_enabled=None):
     jobs = [dict(j, last=time.time(), done=False) for j in config["routines"]]
+    monitoring_enabled = monitoring_enabled or enabled
     while True:
-        if not enabled():
-            await asyncio.sleep(1)
-            continue
         for j in jobs:
+            allowed = monitoring_enabled if j.get("type") == "monitor_entity" else enabled
+            if not allowed():
+                continue
             now = time.time()
             trigger = j["trigger"]
             elapsed = now - j["last"]
@@ -53,7 +54,15 @@ async def run(send, enabled=lambda: True):
                 and elapsed >= j["seconds"]
             ):
                 note = j.get("text", "")
-                if "topic" in j or "url" in j:
+                if j.get("type") == "monitor_entity":
+                    from scheduler.entity_watch import monitor as monitor_entity
+
+                    j["last"] = now
+                    try:
+                        note = await monitor_entity(j)
+                    except Exception as exc:
+                        note = "Мониторинг сущности: " + str(exc)[:180]
+                elif "topic" in j or "url" in j:
                     from scheduler.watch import monitor
 
                     j["last"] = now

@@ -84,6 +84,7 @@ async def investigate(topic, sources):
     words = set(re.findall(r"\w{4,}", topic.lower()))
     context = ""
     excerpts = []
+    snippets = []
     for k, (_, body) in sources.items():
         parts = [body[i : i + 700] for i in range(0, len(body), 700)]
         parts.sort(key=lambda p: sum(w in p.lower() for w in words), reverse=True)
@@ -91,6 +92,7 @@ async def investigate(topic, sources):
             fragment = parts[0][:360].strip()
             if fragment:
                 excerpts.append("«" + fragment + "» [" + k + "]")
+                snippets.append((k,fragment))
         context += "[" + k + "]" + wrap("\n".join(parts[: max(1, 10 // len(sources))]))
     review = await ask(
         "Отметь противоречия и слабые доказательства кратко. " + plan + context
@@ -128,6 +130,12 @@ async def investigate(topic, sources):
         report = re.sub(
             r"(?m)^\[" + re.escape(key) + r"\]\s*([^\n]+)", quote_line, report
         )
+    for match in re.finditer(r"«([^»]+)»\s*\[(\d+)\]",report):
+        quote,key = match.groups()
+        if key in saved and quote in saved[key][1] and (key,quote) not in snippets:
+            snippets.append((key,quote))
+    from core.ontology_ingest import save_documents
+    save_documents(run_id,saved,snippets)
     return verify(
         "## Выдержки из источников\n\n"
         + verified

@@ -195,6 +195,9 @@ async def run(args):
         sources = []
     run_id = uuid.uuid4().hex
     save_sources(run_id, args, sources)
+    from core.ontology_ingest import save_issuer
+
+    entity_id = save_issuer(run_id, issuer, facts=not quarterly) if issuer else None
     if issuer:
         query(
             "create table if not exists research_primary_facts(run_id,source_url,record)"
@@ -258,7 +261,7 @@ async def run(args):
         lines.append(
             f"• {claim['claim']}\n  Оценка: {status} · {label}\n  «{claim['quote']}»\n  {claim['url']}"
         )
-    save_evaluations(run_id, evaluated)
+    save_evaluations(run_id, evaluated, [entity_id] if entity_id else [], sources)
     result.append(
         ("Проверка фрагментов\n" + "\n".join(lines))
         if lines

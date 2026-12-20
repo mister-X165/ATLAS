@@ -18,10 +18,14 @@ from core.router import answer
 
 class DeskRequest(BaseModel):
     op: Literal[
-        "sources", "import", "locate", "library", "brief", "graph", "photos", "quote"
+        "sources", "import", "locate", "library", "brief", "graph", "photos", "quote", "case", "case_status"
     ]
     text: str = Field("", max_length=8000000)
     name: str = Field("", max_length=250)
+    mode: Literal["fast", "private", "smart"] = "fast"
+    role: str = Field("atlas", max_length=32)
+    as_of: str = Field("", max_length=10)
+    depth: int = Field(1, ge=0, le=4)
     refresh: bool = False
     offline: bool = False
 
@@ -123,14 +127,28 @@ async def summarize(text):
 
 async def request(raw):
     req = DeskRequest.model_validate(raw)
+    if req.op in {"case", "case_status"}:
+        from core.agent_loader import agents
+        from core.ontology import active_case, store
+        from core.graph_analytics import case_view
+
+        if req.role != "atlas" and req.role not in agents:
+            raise ValueError("Неизвестный агент")
+        with store() as db:
+            case_id = active_case(db, f"desktop.{req.mode}.{req.role}")
+            if not case_id:
+                return None
+            if req.op == "case_status":
+                return dict(db.execute("select id,title from cases where id=?", (case_id,)).fetchone())
+            return case_view(db, case_id, req.depth, req.as_of or None)
     if req.op == "graph":
         from core.graph import get_graph
 
         return await get_graph(req.text)
     if req.op == "photos":
-        from tools.photos import find
+        from tools.photos import find_detailed
 
-        return await find(req.text)
+        return await find_detailed(req.text)
     if req.op == "quote":
         from tools.quote import run
 

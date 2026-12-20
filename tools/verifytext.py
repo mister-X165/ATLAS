@@ -33,6 +33,8 @@ async def run(args):
     query("insert into sources values(?,?,?,?)", run_id, "1", url, body)
     result = await assess_claim(claim, url, paragraphs)
     if result is None:
+        from core.ontology_ingest import save_claims
+        save_claims(run_id,[dict(claim=claim,url=url,status="UNKNOWN")])
         return (
             "Не удалось найти точную цитату и сопоставимые числа. Смысл утверждения не установлен.\nИсточник: "
             + url

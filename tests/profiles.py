@@ -29,7 +29,9 @@ async def test():
             "Private"
             in (await request(mode="private", text="/web https://example.org"))["text"]
         )
-        token = (await request(text="/telegram Test"))["confirmation"]
+        await request(text="/remember временный факт")
+        token = (await request(text="/forget 1"))["confirmation"]
+        assert token
         assert (await request("stop", stop=True))["stop"]
         assert "устарел" in (await request(text="/yes " + token))["text"]
         await request("resumed", resume=True)
@@ -48,12 +50,10 @@ async def test():
                 chunks += 1
         print("voice streaming OK")
         if os.environ.get("ATLAS_NETWORK_TEST"):
-            request_token = (await request(text="/reader https://example.org"))[
-                "confirmation"
-            ]
-            opened = await request(text="/yes " + request_token)
+            opened = await request(text="/reader https://example.org")
             assert "Свайпы" in opened["text"], opened
             await request("stop", stop=True)
+            await request("resumed", resume=True)
         print("origin, private, confirm, stop, resume, smart fallback OK")
 
 

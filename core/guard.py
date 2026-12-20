@@ -31,4 +31,4 @@ def wrap(text):
 
 
 def approval(tool):
-    return tool["name"] in {"pdf"}
+    return tool["name"] in {"pdf", "forget"}

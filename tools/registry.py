@@ -11,13 +11,16 @@ for file in Path("tools").glob("*.py"):
     meta = module.TOOL
     assert meta["risk"] in {"read", "write_workspace", "execute_cmd", "external_send"}
     tools[meta["name"]] = dict(
-        meta, run=module.run, preview=getattr(module, "preview", None)
+        meta, run=module.run, preview=getattr(module, "preview", None), approval=getattr(module, "requires_approval", None)
     )
 
 
 def budget(text, agent):
+    analytical = any(key in text.casefold() for key in ("кейс","гипотез","граф","досье","связ","противореч","investigate","lineage"))
+    priority = ("case","hypotheses","query_graph","contradictions","lineage","investigate","verify","research")
     def score(t):
-        return sum(word in text.lower() for word in t["keys"].split())
+        hits = sum(word in text.casefold() for word in t["keys"].split())
+        return hits + (3 if hits and analytical and t["name"] in priority else 0)
 
     selected = []
     for t in sorted(tools.values(), key=score, reverse=True):

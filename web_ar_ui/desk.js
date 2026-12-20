@@ -9,32 +9,18 @@ const clock=()=>$("#clock").textContent=new Date().toLocaleTimeString("ru")
 clock()
 setInterval(clock,1000)
 const normalize=text=>text.toLocaleLowerCase().replaceAll("ё","е")
-function eventLocation(item){
-  if(item.source==="USGS")return {lat:item.lat,lon:item.lon}
-  const words=" "+normalize(item.title).replace(/[^\p{L}\d-]+/gu," ")+" "
-  return cities.find(c=>c.aliases.some(name=>words.includes(name)))
-}
-function indexCities(places){
-  return places.map(city=>{
-    const names=new Set([normalize(city.name),normalize(city.english)])
-    const ru=normalize(city.name)
-    if(ru.endsWith("а"))for(const suffix of ["е","ы","у","ой"])names.add(ru.slice(0,-1)+suffix)
-    else if(/[бвгджзклмнпрстфхцчшщ]$/.test(ru))for(const suffix of ["е","а","ом","у"])names.add(ru+suffix)
-    return {...city,aliases:[...names].filter(x=>x.length>=4).map(x=>" "+x+" ")}
-  }).sort((a,b)=>b.name.length-a.name.length)
-}
-function choose(item){
+function choose(item,place=null){
   selected=item.url
   for(const button of document.querySelectorAll(".event"))button.classList.toggle("selected",button.dataset.url===item.url)
-  const related=item.location?.name?news.filter(n=>n.location?.name===item.location.name):[item]
-  showEvent(item,related)
+  const related=place?news.filter(n=>(n.locations||[]).some(c=>c.id===place.id&&c.name===place.name)):[item]
+  showEvent(item,related,place)
 }
 function render(){
   const now=Date.now()/1000
   const filter=normalize($("#filter").value)
   const relevant=news.filter(item=>
     (kind==="all"||kind===item.kind)&&
-    normalize(item.title+" "+item.source+" "+(item.location?.name||"")).includes(filter)&&
+    normalize(item.title+" "+item.source+" "+(item.locations||[]).map(c=>c.name).join(" ")).includes(filter)&&
     (!$("#inView").checked||inBounds(item))
   )
   filtered=relevant.filter(item=>item.stamp>=now-hours*3600)
@@ -48,7 +34,8 @@ function render(){
     row.classList.toggle("selected",selected===item.url)
     const meta=add(row,"div","","at")
     add(meta,"strong",item.source,item.kind)
-    if(item.location?.name)add(meta,"span","≈ "+item.location.name)
+    if(item.locations?.length)add(meta,"span","≈ "+item.locations.map(c=>c.name).join(", "))
+    else if(item.ambiguous_locations?.length)add(meta,"span","Место неоднозначно")
     if(item.image)add(meta,"span","▧")
     add(meta,"span",formatTime(item.stamp))
     add(row,"div",item.title)
@@ -86,12 +73,13 @@ async function refresh(force=false){
     if(!active)return
     const now=Date.now()/1000
     news=feeds.flatMap(feed=>feed.items.map(item=>({
-      ...item,kind:item.source==="USGS"?"quake":"news",location:eventLocation(item)
+      ...item,kind:item.source==="USGS"?"quake":"news",locations:item.source==="USGS"?[{lat:item.lat,lon:item.lon,name:"Эпицентр"}]:(item.locations||[])
     }))).filter(n=>n.stamp&&n.stamp<=now+300).sort((a,b)=>b.stamp-a.stamp)
     const stale=feeds.filter(f=>f.stale).map(f=>f.source)
+    const geoProblem=feeds.some(f=>f.geotag_status && f.geotag_status!=="ready")
     const latest=Math.max(...feeds.map(f=>f.updated))
     $("#updated").textContent=(offline?"Локальный архив":stale.length?"Архив / нет связи · "+stale.join(", "):"Обновлено "+formatTime(latest)+" · каждые 5 мин")
-    $("#sourceState").textContent=feeds.map(f=>f.source+" "+formatTime(f.updated)+(f.stale?"*":"")).join("   /   ")+"　·　WGS84"
+    $("#sourceState").textContent=feeds.map(f=>f.source+" "+formatTime(f.updated)+(f.stale?"*":"")).join("   /   ")+"　·　WGS84"+(geoProblem?" · Справочник геотегов недоступен":"")
     render()
   }catch(error){notify(error.message)}
   finally{
@@ -145,7 +133,7 @@ async function start(){
   initMedia(request)
   mode()
   try{
-    cities=indexCities(await initMap({request,render,open:openMedia,analyze}))
+    await initMap({request,render,open:openMedia,analyze})
     await refresh()
   }catch(error){notify(error.message)}
 }
@@ -159,15 +147,39 @@ function stop(){
   $("#mapInfo").hidden=true
 }
 request=connection(start,stop)
-window.addEventListener("atlasPhotos",async event=>{
+window.addEventListener("atlasPhotos",event=>{
  const dialog=$("#analysis")
  if(dialog.open)return
  dialog.showModal()
- $("#summary").textContent="Поиск фотографий Wikimedia Commons…"
- $("#references").replaceChildren()
- try{
-  const result=await request("photos",{text:event.detail})
-  $("#summary").textContent=result.length?"Найденные изображения. Откройте страницу файла для проверки автора и лицензии.":"По этому заголовку фотографии не найдены."
-  for(const item of result)link($("#references"),item.title,item.url)
- }catch(error){$("#summary").textContent="Поиск недоступен: "+error.message}
+ const target=$("#references");target.replaceChildren()
+ const form=add(target,"form"),input=add(form,"input"),submit=add(form,"button","Искать")
+ input.value=event.detail;input.maxLength=180;input.setAttribute("aria-label","Запрос для поиска фото");submit.type="submit"
+ const results=add(target,"div")
+ async function search(){
+  if(offline){$("#summary").textContent="Поиск фото отключён в локальном режиме.";return}
+  if(!input.value.trim())return
+  $("#summary").textContent="Поиск фотографий в Wikimedia Commons, Openverse и NASA…"
+  results.replaceChildren();submit.disabled=true
+  try{
+   const result=await request("photos",{text:input.value})
+   const items=result.items||[]
+   const states=Object.entries(result.sources||{}).map(([name,s])=>name+": "+(s.ok?s.count:"недоступен")).join(" · ")
+   $("#summary").textContent=(items.length?"Результаты поиска. Проверяйте автора и условия лицензии на странице источника.":"Изображения не найдены или источники недоступны. Измените запрос.")+"\n"+states
+   const grid=add(results,"div","","photoGrid")
+   for(const item of items){
+    const card=add(grid,"article","","photoCard")
+    if(item.thumbnail||item.image){
+     const image=document.createElement("img");image.src=item.thumbnail||item.image;image.alt=item.title;image.loading="lazy";image.referrerPolicy="no-referrer";card.append(image)
+     image.onclick=()=>openMedia({name:item.title,url:item.image||item.thumbnail,kind:"image"})
+    }
+    add(card,"strong",item.title)
+    add(card,"small",[item.provider,item.creator,item.license].filter(Boolean).join(" · "))
+    link(card,"Страница источника ↗",item.url)
+    if(item.license_url)link(card,"Условия лицензии ↗",item.license_url)
+   }
+  }catch(error){$("#summary").textContent="Поиск недоступен: "+error.message}
+  finally{submit.disabled=false}
+ }
+ form.onsubmit=e=>{e.preventDefault();search()}
+ search()
 })

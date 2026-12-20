@@ -16,6 +16,15 @@ def route(text):
         text,
         flags=re.I,
     ).rstrip(".,!? ")
+    if re.fullmatch(r"(?:сформулируй|предложи|сгенерируй) (?:конкурирующие )?гипотезы", clean, re.I):
+        return "/hypotheses generate"
+    remembered = re.fullmatch(r"запомни(?:,| что)?\s+(.+)", clean, re.I)
+    if remembered:
+        return "/remember " + remembered[1]
+    if clean.lower() in ("что ты помнишь", "покажи память", "моя память"):
+        return "/memories"
+    if clean.lower() in ("проверь систему", "диагностика системы"):
+        return "/doctor"
     news = re.fullmatch(
         r"(?:(?:покажи|найди|прочитай)\s+)?(?:последние |свежие )?новости(?: (?:про |о |по теме )?(.+))?",
         clean,

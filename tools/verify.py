@@ -74,6 +74,14 @@ async def run(args):
     fact = facts[0]
     observed = Decimal(str(fact["value"]))
     status = "СОВПАДАЕТ" if claimed == observed else "НЕ СОВПАДАЕТ"
+    from uuid import uuid4
+    from core.ontology_ingest import save_claims, save_issuer
+    from core.ontology import pack
+    run_id = uuid4().hex
+    entity_id = save_issuer(run_id,record,facts=False)
+    save_claims(run_id,[dict(claim=f"{record['name']} · {metric} · {year} · {claimed} USD",
+        status="CONFIRMED" if claimed == observed else "CONTRADICTS",quote=pack(fact),
+        url=f"https://data.sec.gov/api/xbrl/companyfacts/CIK{record['cik']}.json",kind="sec")],[entity_id])
     return (
         f"{status} · {record['name']} ({symbol.upper()})\n"
         f"Указано: {claimed:,.0f} USD · SEC: {observed:,.0f} USD\n"

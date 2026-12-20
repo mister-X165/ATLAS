@@ -13,3 +13,13 @@ tool_limit: 3
 tool_tokens: 450
 quiet: [23, 8]
 routines: []
+
+# Пример опционального элемента списка routines. Укажите сущность и открытый кейс.
+# - trigger: interval
+#   seconds: 86400
+#   type: monitor_entity
+#   profile: fast
+#   entity_id: "wikidata:Q2283"
+#   checks: ["sec_filings", "news", "ownership"]
+#   case_id: "Microsoft"
+#   telegram: false

@@ -117,6 +117,18 @@ async def get_graph(term):
                 )
         ids = list(dict.fromkeys(e["target"] for e in edges))[:20]
 
+        def entity_type(record):
+            instances = {
+                claim.get("mainsnak", {}).get("datavalue", {}).get("value", {}).get("id")
+                for claim in record.get("claims", {}).get("P31", [])
+                if isinstance(claim.get("mainsnak", {}).get("datavalue", {}).get("value"), dict)
+            }
+            if "Q5" in instances:
+                return "person"
+            if instances & {"Q783794","Q4830453","Q43229","Q6881511","Q163740","Q167037"}:
+                return "organization"
+            return None
+
         async def entity_info(identifier):
             try:
                 res = await c.get(
@@ -129,6 +141,7 @@ async def get_graph(term):
                     label=label(e),
                     url="https://www.wikidata.org/wiki/" + identifier,
                     aliases=variants(e),
+                    type=entity_type(e),
                     label_en=e.get("labels", {}).get("en", {}).get("value", label(e)),
                 )
             except (httpx.HTTPError, KeyError):
@@ -247,8 +260,12 @@ async def get_graph(term):
             judgments = {}
         for index, edge in enumerate(edges):
             edge["semantic_status"] = judgments.get(index, "UNKNOWN")
-        return dict(
+        result = dict(
             nodes=nodes,
             edges=[e for e in edges if e["target"] in ids],
             candidates=choices,
         )
+        from core.ontology_ingest import save_graph
+
+        save_graph(result)
+        return result

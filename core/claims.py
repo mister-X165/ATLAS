@@ -18,7 +18,7 @@ async def ask(prompt):
     return await answer("private", [{"role": "user", "content": prompt}], silent)
 
 
-def save_evaluations(run_id, items):
+def save_evaluations(run_id, items, entity_ids=(), sources=()):
     query(
         "create table if not exists research_evaluations(run_id, claim, source_url, quote, status)"
     )
@@ -31,6 +31,13 @@ def save_evaluations(run_id, items):
             item["quote"],
             item["status"],
         )
+
+
+    from core.ontology_ingest import save_claims
+    by_url = {source["url"]: source for source in sources}
+    enriched = [dict(item, title=by_url.get(item["url"],{}).get("title",""),
+                     kind=by_url.get(item["url"],{}).get("kind","external")) for item in items]
+    return save_claims(run_id,enriched,entity_ids)
 
 
 def proposal(raw):

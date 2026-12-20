@@ -1,6 +1,8 @@
 """Read-only public sources with bounded fetches, cache and explicit stale state."""
 import asyncio
+import html
 import json
+import re
 import time
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
@@ -32,9 +34,11 @@ def articles(raw,source):
         seen.add(link)
         try:stamp=parsedate_to_datetime(item.findtext("pubDate") or "").timestamp()
         except (TypeError,ValueError,OverflowError):stamp=None
+        description = re.sub(r"<[^>]+>", " ", item.findtext("description") or "")
+        description = re.sub(r"\s+", " ", html.unescape(description)).strip()[:1500]
         photo=item.find("enclosure")
         image=secure_url(photo.get("url")) if photo is not None and photo.get("type","").startswith("image/") else ""
-        result.append(dict(title=title[:500],url=link,source=source,stamp=stamp,image=image,category=(item.findtext("category") or "")[:70]))
+        result.append(dict(title=title[:500],url=link,source=source,stamp=stamp,image=image,category=(item.findtext("category") or "")[:70],description=description))
         if len(result)==70:break
     return result
 
@@ -71,4 +75,13 @@ async def load(source,refresh=False,offline=False):
             return dict(source=source,updated=previous,items=json.loads(cache[0][1]) if cache else [],stale=True)
 
 async def snapshot(refresh=False,offline=False):
-    return await asyncio.gather(*(load(name,refresh,offline) for name in SOURCES))
+    feeds = await asyncio.gather(*(load(name,refresh,offline) for name in SOURCES))
+    from core.geoindex import annotate, DB
+    for feed in feeds:
+        if feed["source"] != "USGS":
+            try:
+                await asyncio.to_thread(annotate, feed["items"])
+                feed["geotag_status"] = "ready" if DB.is_file() else "missing"
+            except (OSError, __import__("sqlite3").Error):
+                feed["geotag_status"] = "error"
+    return feeds

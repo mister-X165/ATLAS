@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кейс ATLAS</title>
+<link rel="stylesheet" href="desk.css"><link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="case.css">
+<script src="leaflet.js" defer></script><script src="case.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="title">Кейс</h1>
+<p id="notice" role="status">Подключение к ATLAS…</p>
+<section id="workspace" hidden>
+<div class="controls"><nav aria-label="Разделы кейса">
+<button data-tab="records" aria-pressed="true">Материалы</button><button data-tab="graph" aria-pressed="false">Граф</button><button data-tab="timeline" aria-pressed="false">Хронология</button><button data-tab="map" aria-pressed="false">Карта</button>
+</nav><label>Дата связей <input type="date" id="date"></label><button id="reload">Обновить</button></div>
+<section id="records"></section><section id="graph" hidden></section><section id="timeline" hidden></section><section id="map" hidden></section>
+</section>
+</main>
+</body></html>

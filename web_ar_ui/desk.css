@@ -134,3 +134,5 @@ main.full{grid-template-columns:1fr}main.full aside{display:none}
  #coords{font-size:10px;right:8px;bottom:122px}
  #sourceState{white-space:normal;font-size:9px}
 }
+
+.photoGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:14px}.photoCard{display:flex;flex-direction:column;gap:7px;padding:9px;border:1px solid var(--line);overflow-wrap:anywhere}.photoCard img{width:100%;height:130px;object-fit:cover;cursor:pointer;background:#172125}.photoCard small{color:var(--muted)}

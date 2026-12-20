@@ -61,6 +61,12 @@ function connect(){
  ws.onclose=()=>{micRequest++;if(recording){recorder.onstop=null;endMic()}silence();$('#wake').classList.remove('on');canvas.hidden=true;$('#vision').value='off';$('#status').textContent='Нет связи';if(active)finish('Соединение потеряно');setTimeout(connect,2200)}
  ws.onmessage=({data})=>{
  const d=JSON.parse(data)
+ if(d.deskId==="case-status") {
+   const label=d.result?.title
+   $("#openCase").textContent=label?"Кейс · "+label:"Кейс"
+   return
+ }
+ if(d.locked||d.stop)$("#casePanel").close()
  if(d.locked){input.value='';$('#lockHint').textContent=$('#lock').open?'Проверка не пройдена':'';if(!$('#lock').open)$('#lock').showModal();log.replaceChildren()}
  if(d.locked===false&&$('#lock').open){$('#lock').close();send({history:true})}
  if('cpu' in d){
@@ -70,10 +76,11 @@ function connect(){
  for(const key in metrics)metrics[key](d[key])
  }
  if(d.uploaded){message('assistant','Документ загружен: '+d.uploaded+'\nДля анализа введите /research вопрос | '+d.uploaded)}
- if(d.history){log.replaceChildren();for(const [r,t] of d.history)message(r,t);if(!d.history.length)welcome()}
+ if(d.history){refreshCase();log.replaceChildren();for(const [r,t] of d.history)message(r,t);if(!d.history.length)welcome()}
  if(d.delta&&active){if(active.dataset.wait){active.textContent='';delete active.dataset.wait}active.textContent+=d.delta;log.scrollTop=log.scrollHeight}
  if('text' in d){
  finish(d.text)
+ refreshCase()
  if(d.confirmation){
  const group=add(log.lastChild,'div','')
  for(const [label,cmd] of [['Подтвердить','/yes '],['Отклонить','/no ']])add(group,'button',label).onclick=()=>{if(!active){group.remove();ask(cmd+d.confirmation)}}
@@ -190,3 +197,13 @@ $('#snap').onclick=()=>{
  send({snapshot:canvas.toDataURL('image/jpeg').split(',')[1]})
 }
 connect()
+
+function refreshCase(){
+  send({id:"case-status",desk:{op:"case_status",mode,role:$("#role").value}})
+}
+$("#openCase").onclick=()=>{
+  $("#caseFrame").src="/case.html?"+new URLSearchParams({mode,role:$("#role").value})
+  $("#casePanel").showModal()
+}
+$("#closeCase").onclick=()=>$("#casePanel").close()
+$("#casePanel").addEventListener("close",()=>$("#caseFrame").removeAttribute("src"))

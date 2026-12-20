@@ -278,43 +278,37 @@ $("#searchForm").onsubmit=async e=>{
     for(const c of matches)button(results,c.name+" · "+c.country,()=>{showPlace(c);results.hidden=true})
   }catch(error){notify(error.message)}
 }
-export function showEvent(item,related){
+export function showEvent(item,related,chosen=null){
   showView("map")
-  const point=item.location?L.latLng(item.location.lat,item.location.lon):null
+  const locations=item.locations||[]
+  const place=chosen||(locations.length===1?locations[0]:null)
+  const point=place?L.latLng(place.lat,place.lon):null
   if(point)map.setView(point,Math.max(map.getZoom(),4))
-  const description=item.source==="USGS"?"Глубина "+item.depth+" км":point?"Упоминание города «"+item.location.name+"» в заголовке. Координаты центра города.":"Геопривязка отсутствует"
-  const actions=info(item.source+"  /  "+new Date(item.stamp*1000).toLocaleString("ru"),item.title,description,point)
-  if(item.url){
-    const a=add(actions,"a","Источник ↗")
-    a.href=item.url;a.target="_blank";a.rel="noopener noreferrer"
-  }
+  const details=item.source==="USGS"?"Глубина "+item.depth+" км":[item.description||"",...locations.map(c=>"Упоминание: "+c.name+", "+(c.country||"")+" · "+(c.precision||"центр города")),...(item.ambiguous_locations||[]).map(a=>"Неоднозначно: «"+a.mention+"» — "+(a.choices||[]).map(c=>c.name+", "+c.country).join(" / "))].filter(Boolean).join("\n")||"Географические упоминания не найдены."
+  const actions=info(item.source+"  /  "+new Date(item.stamp*1000).toLocaleString("ru"),item.title,details,point)
+  if(item.url){const a=add(actions,"a","Источник ↗");a.href=item.url;a.target="_blank";a.rel="noopener noreferrer"}
+  for(const c of locations)if(locations.length>1)button(actions,"⌖ "+c.name,()=>showEvent(item,related,c))
+  for(const ambiguous of item.ambiguous_locations||[])for(const c of ambiguous.choices||[])button(actions,"? "+c.name+", "+c.country,()=>showEvent(item,related,c))
   if(item.image)button(actions,"Фото ↗",()=>openMedia({name:item.title,url:item.image,kind:"image"}))
   if(item.source!=="USGS")button(actions,"Найти фото",()=>window.dispatchEvent(new CustomEvent("atlasPhotos",{detail:item.title})))
   if(related.length>1)button(actions,"Сводка по месту",()=>analyze(null,related))
 }
-export function inBounds(item){
-  return item.location&&map.getBounds().contains([item.location.lat,item.location.lon])
-}
+export function inBounds(item){return (item.locations||[]).some(c=>map.getBounds().contains([c.lat,c.lon]))}
 export function plotEvents(items,select){
-  tremors.clearLayers()
-  headlines.clearLayers()
+  tremors.clearLayers();headlines.clearLayers()
   const bundles=new Map()
   for(const item of items){
     if(item.source==="USGS"){
-      const ll=[item.lat,item.lon]
-      const size=Math.max(3,item.mag*1.5)
+      const ll=[item.lat,item.lon],size=Math.max(3,item.mag*1.5)
       L.circleMarker(ll,{radius:size*2.1,weight:1,opacity:.36,color:amber,fillOpacity:.1,interactive:false}).addTo(tremors)
       dot(tremors,ll,amber,size,item.title,()=>select(item))
-    }else if(item.location){
-      const key=item.location.name
-      if(!bundles.has(key))bundles.set(key,[])
-      bundles.get(key).push(item)
+    }else for(const place of item.locations||[]){
+      const key=place.id||place.name+"/"+place.country
+      if(!bundles.has(key))bundles.set(key,{place,articles:[]})
+      bundles.get(key).articles.push(item)
     }
   }
-  for(const [name,articles] of bundles){
-    const c=articles[0].location
-    dot(headlines,[c.lat,c.lon],mint,5+Math.min(6,articles.length),name+" · "+articles.length,()=>select(articles[0]))
-  }
+  for(const {place,articles} of bundles.values())dot(headlines,[place.lat,place.lon],mint,5+Math.min(6,articles.length),place.name+" · "+articles.length,()=>select(articles[0],place))
   groups.get(tremors).count.textContent=items.filter(i=>i.source==="USGS").length
   groups.get(headlines).count.textContent=bundles.size
 }

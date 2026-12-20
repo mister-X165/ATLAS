@@ -41,7 +41,9 @@ with tempfile.TemporaryDirectory() as directory:
                 raise RuntimeError("server stopped")
         else:
             raise TimeoutError()
-        checks=("desk_ui",) if "--desk" in sys.argv else ("ui","confirm","profiles","desk_ui")
+        checks = ("desk_ui",) if "--desk" in sys.argv else (
+            ("case_ui",) if "--case" in sys.argv else ("ui","confirm","profiles","case_ui","desk_ui")
+        )
         for check in checks:
             subprocess.run(
                 [sys.executable, "-X", "utf8", "-m", "tests." + check],
